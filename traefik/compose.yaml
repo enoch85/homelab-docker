@@ -7,26 +7,25 @@ services:
       - no-new-privileges:true
     networks:
       - traefik-net
+      - socket-proxy
     ports:
-      - 80:80
-      - 443:443
-      - 8443:8443 # https-tunnel Only cloudflared (10.10.20.12) Rejects every other source. Trusts the real visitor IP only from cloudflared, so CrowdSec sees real attackers
-      - 9443:9443 # https-ext Internet, through the port forward (immich, jellyfin, plex…). CrowdSec. Trusts no forwarded headers, so visitors can't fake their IP
-      - 8880:8880 # Internet via port forward WAN 80 → 8080 redirect to https, serve nothing
+      - 80:80       # http — LAN only
+      - 443:443     # https — LAN only
+      - 8443:8443   # https-ext — internet via port forward WAN 443 → 8443 (immich, plex…). Trusts no forwarded headers
+      - 9443:9443   # https-tunnel — only cloudflared (10.10.20.12). Trusts the visitor IP only from cloudflared
+      - 8880:8880   # http-ext — internet via port forward WAN 80 → 8880. Redirects to https, serves nothing
     environment:
-        CLOUDFLARE_DNS_API_TOKEN_FILE: /run/secrets/cf_api_token
+      CLOUDFLARE_DNS_API_TOKEN_FILE: /run/secrets/cf_api_token
     secrets:
       - cf_api_token
       - crowdsec_plugin_key
-
     env_file: .env
     volumes:
       - /etc/localtime:/etc/localtime:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - /home/gonsa/traefik/traefik.yml:/traefik.yml:ro
       - /home/gonsa/traefik/conf:/conf:rw
       - /home/gonsa/traefik/logs:/var/log/traefik
-
+    depends_on: [socket-proxy]
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.traefik-secure.entrypoints=https"
@@ -37,12 +36,33 @@ services:
       - "traefik.http.routers.traefik-secure.tls.domains[0].sans=*.home.gonsa.org"
       - "traefik.http.routers.traefik-secure.service=api@internal"
       - "traefik.http.routers.traefik-secure.middlewares=lan-only@file"
-      #http-https
+      # http -> https
       - "traefik.http.routers.traefik.entrypoints=http"
       - "traefik.http.routers.traefik.rule=Host(`traefik.home.gonsa.org`)"
       - "traefik.http.middlewares.traefik-https-redirect.redirectscheme.scheme=https"
       - "traefik.http.middlewares.sslheader.headers.customrequestheaders.X-Forwarded-Proto=https"
       - "traefik.http.routers.traefik.middlewares=traefik-https-redirect"
+
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:latest   # pin a version like your other images
+    container_name: socket-proxy
+    restart: always
+    read_only: true
+    tmpfs:
+      - /run
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      CONTAINERS: 1     # read container info, which is all Traefik needs
+      EVENTS: 1         # notice containers starting and stopping
+      PING: 1
+      VERSION: 1
+      POST: 0           # refuse anything that changes something
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - socket-proxy
+
 secrets:
   cf_api_token:
     file: /home/gonsa/traefik/cf_api_token.txt
@@ -51,4 +71,6 @@ secrets:
 
 networks:
   traefik-net:
-      external: true
+    external: true
+  socket-proxy:
+    internal: true    # no internet, only reachable by Traefik
