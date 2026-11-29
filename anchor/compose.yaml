@@ -6,6 +6,7 @@ services:
 
     environment:
       APP_URL: ${APP_URL}
+      DISABLE_INTERNAL_AUTH: "true"
       OIDC_ENABLED: "true"
       OIDC_PROVIDER_NAME: authentik
       OIDC_ISSUER_URL: https://authentik.gonsa.org/application/o/anchor/
