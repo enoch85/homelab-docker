@@ -44,7 +44,7 @@ services:
       - "traefik.http.routers.traefik.middlewares=traefik-https-redirect"
 
   socket-proxy:
-    image: lscr.io/linuxserver/socket-proxy:latest   # pin a version like your other images
+    image: lscr.io/linuxserver/socket-proxy:3.4.9  
     container_name: socket-proxy
     restart: always
     read_only: true
