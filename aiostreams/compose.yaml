@@ -15,7 +15,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.aiostreams.rule=Host(`aiostreams.gonsa.org`)"
-      - "traefik.http.routers.aiostreams.entrypoints=https-tunnel"
+      - "traefik.http.routers.aiostreams.entrypoints=https-tunnel,https"
       - "traefik.http.routers.aiostreams.tls.certresolver=cloudflare"
       # Shared to DE and PT on this file
       - "traefik.http.routers.aiostreams.middlewares=geo-tunnel-shared@file"
